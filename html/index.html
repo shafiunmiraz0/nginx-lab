@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NGINX header inspector</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --border:#e3e6ea; --text:#1c2128; --muted:#6b7280;
+    --green:#15803d; --green-bg:#ecfdf5; --red:#b91c1c; --red-bg:#fef2f2;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:2rem 1rem; background:var(--bg); color:var(--text);
+         font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:60rem; margin:0 auto; }
+  h1 { margin:0 0 .25rem; font-size:1.6rem; }
+  .sub { color:var(--muted); margin:0 0 1rem; }
+  .toolbar { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  button { font:inherit; padding:.4rem .9rem; border:1px solid var(--border); border-radius:8px;
+           background:var(--card); cursor:pointer; }
+  button:hover { background:#eef1f4; }
+  label { font-size:.9rem; color:var(--muted); display:flex; gap:.4rem; align-items:center; }
+  .verdict { padding:.9rem 1.1rem; border-radius:10px; font-weight:600; margin-bottom:1.25rem;
+             border:1px solid; font-size:1.05rem; }
+  .verdict.ok   { background:var(--green-bg); color:var(--green); border-color:#bbf7d0; }
+  .verdict.bad  { background:var(--red-bg);   color:var(--red);   border-color:#fecaca; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px;
+          padding:1rem 1.1rem; margin-bottom:1rem; }
+  .card h2 { margin:0 0 .15rem; font-size:1.05rem; font-family:var(--mono); }
+  .meta { color:var(--muted); font-size:.85rem; margin-bottom:.6rem; }
+  table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.85rem; }
+  th, td { text-align:left; padding:.35rem .6rem; border-bottom:1px solid var(--border);
+           vertical-align:top; word-break:break-word; }
+  th { color:var(--muted); font-weight:600; width:15rem; }
+  tr.server-bad td, tr.server-bad th { background:var(--red-bg); color:var(--red); font-weight:700; }
+  .missing { color:var(--green); font-weight:600; font-family:var(--mono); font-size:.85rem;
+             margin:.2rem 0 .5rem; }
+  pre { background:#0f172a; color:#e2e8f0; padding:.75rem .9rem; border-radius:8px;
+        overflow:auto; font-family:var(--mono); font-size:.8rem; margin:.75rem 0 0; }
+  .req { font-family:var(--mono); font-size:.8rem; color:var(--muted); margin-bottom:1.25rem;
+         white-space:pre-wrap; word-break:break-all; }
+  .err { color:var(--red); font-family:var(--mono); font-size:.85rem; }
+  footer { color:var(--muted); font-size:.85rem; margin-top:1.5rem; }
+  code { background:#eef1f4; padding:.1rem .35rem; border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NGINX header inspector</h1>
+  <p class="sub">Every response header, live — no devtools needed.</p>
+
+  <div class="toolbar">
+    <button id="refresh">&#8635; Refresh now</button>
+    <label><input type="checkbox" id="auto" checked> auto-refresh every 3s</label>
+    <span class="meta" id="updated"></span>
+  </div>
+
+  <div class="verdict" id="verdict">Loading&hellip;</div>
+  <div class="req" id="reqinfo"></div>
+
+  <div id="results"></div>
+
+  <footer>
+    To inspect another endpoint, add it to the <code>ENDPOINTS</code> array at the bottom of
+    <code>html/index.html</code>. After changing anything under <code>conf/</code>, run
+    <code>./run.sh</code> to rebuild and test.
+  </footer>
+</main>
+
+<script>
+// ------------------------------------------------------------------
+// Add or remove endpoints here — each one is fetched and its full
+// response-header set is displayed below.
+// ------------------------------------------------------------------
+const ENDPOINTS = [
+  { url: '/',         label: 'GET / — this page' },
+  { url: '/headers',  label: 'GET /headers — custom header demo' },
+  { url: '/api/info', label: 'GET /api/info — JSON endpoint' },
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+async function fetchHeaders(ep) {
+  const t0 = performance.now();
+  const sep = ep.url.includes('?') ? '&' : '?';
+  try {
+    const res = await fetch(ep.url + sep + '_=' + Date.now(), { cache: 'no-store' });
+    const ms = Math.round(performance.now() - t0);
+    const rows = [];
+    res.headers.forEach((v, k) => rows.push([k, v]));
+    rows.sort((a, b) => a[0].localeCompare(b[0]));
+    return { ep, ok: true, status: res.status, statusText: res.statusText, ms, rows };
+  } catch (e) {
+    return { ep, ok: false, error: e.message };
+  }
+}
+
+function render(results) {
+  const host = document.getElementById('results');
+  host.innerHTML = '';
+
+  const okResults = results.filter(r => r.ok);
+  const v = document.getElementById('verdict');
+
+  if (okResults.length === 0) {
+    v.className = 'verdict bad';
+    v.textContent = '❌  Cannot reach nginx — is the container running? (./run.sh)';
+  } else {
+    // Is a "server" header present in ANY response?
+    let serverValue = null;
+    for (const r of okResults) {
+      const hit = r.rows.find(([k]) => k === 'server');
+      if (hit) { serverValue = hit[1]; break; }
+    }
+    if (serverValue === null) {
+      v.className = 'verdict ok';
+      v.textContent = '✅  Server header: NOT sent — more_clear_headers Server is working';
+    } else {
+      v.className = 'verdict bad';
+      v.textContent = '❌  Server header present: "' + serverValue + '"';
+    }
+  }
+
+  for (const r of results) {
+    const card = document.createElement('section');
+    card.className = 'card';
+
+    if (!r.ok) {
+      card.innerHTML = '<h2>' + esc(r.ep.label) + '</h2>' +
+                       '<p class="err">fetch failed: ' + esc(r.error) + '</p>';
+      host.appendChild(card);
+      continue;
+    }
+
+    const hasServer = r.rows.some(([k]) => k === 'server');
+    const raw = r.rows.map(([k, val]) => k + ': ' + val).join('\n') || '(no headers)';
+
+    card.innerHTML =
+      '<h2>' + esc(r.ep.label) + '</h2>' +
+      '<div class="meta">' + r.status + ' ' + esc(r.statusText) +
+        ' · ' + r.ms + ' ms · ' + r.rows.length + ' headers</div>' +
+      (hasServer ? '' : '<div class="missing">server: (not sent)</div>') +
+      '<table><tbody>' +
+        r.rows.map(([k, val]) =>
+          '<tr' + (k === 'server' ? ' class="server-bad"' : '') + '>' +
+          '<th>' + esc(k) + '</th><td>' + esc(val) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<pre>' + esc(raw) + '</pre>';
+
+    host.appendChild(card);
+  }
+
+  document.getElementById('updated').textContent =
+    'updated ' + new Date().toLocaleTimeString();
+}
+
+async function refresh() {
+  const results = await Promise.all(ENDPOINTS.map(fetchHeaders));
+  render(results);
+  document.getElementById('reqinfo').textContent =
+    'Request: ' + location.href + '\nUser-Agent: ' + navigator.userAgent;
+}
+
+document.getElementById('refresh').addEventListener('click', refresh);
+
+let timer = null;
+function syncAuto() {
+  clearInterval(timer);
+  if (document.getElementById('auto').checked) timer = setInterval(refresh, 3000);
+}
+document.getElementById('auto').addEventListener('change', syncAuto);
+
+refresh();
+syncAuto();
+</script>
+</body>
+</html>
