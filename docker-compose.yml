@@ -6,4 +6,14 @@ services:
     container_name: nginx-lab
     ports:
       - "8080:80"
+    depends_on:
+      - scanner
+    restart: unless-stopped
+
+  # Sidecar that scans external sites for the header inspector
+  scanner:
+    build:
+      context: ./scanner
+      dockerfile: Dockerfile
+    container_name: nginx-lab-scanner
     restart: unless-stopped

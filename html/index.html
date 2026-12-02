@@ -7,32 +7,36 @@
 <style>
   :root {
     --bg:#f6f7f9; --card:#fff; --border:#e3e6ea; --text:#1c2128; --muted:#6b7280;
-    --green:#15803d; --green-bg:#ecfdf5; --red:#b91c1c; --red-bg:#fef2f2;
+    --green:#15803d; --green-bg:#ecfdf5; --green-border:#bbf7d0;
+    --red:#b91c1c;   --red-bg:#fef2f2;   --red-border:#fecaca;
+    --amber:#b45309; --amber-bg:#fffbeb; --amber-border:#fde68a;
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
   * { box-sizing:border-box; }
   body { margin:0; padding:2rem 1rem; background:var(--bg); color:var(--text);
          font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:60rem; margin:0 auto; }
+  main { max-width:68rem; margin:0 auto; }
   h1 { margin:0 0 .25rem; font-size:1.6rem; }
   .sub { color:var(--muted); margin:0 0 1rem; }
-  .toolbar { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  .toolbar { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-bottom:.75rem; }
   button { font:inherit; padding:.4rem .9rem; border:1px solid var(--border); border-radius:8px;
            background:var(--card); cursor:pointer; }
   button:hover { background:#eef1f4; }
+  button:disabled { opacity:.5; cursor:wait; }
   label { font-size:.9rem; color:var(--muted); display:flex; gap:.4rem; align-items:center; }
+  .meta { color:var(--muted); font-size:.85rem; margin-bottom:.6rem; }
   .verdict { padding:.9rem 1.1rem; border-radius:10px; font-weight:600; margin-bottom:1.25rem;
              border:1px solid; font-size:1.05rem; }
-  .verdict.ok   { background:var(--green-bg); color:var(--green); border-color:#bbf7d0; }
-  .verdict.bad  { background:var(--red-bg);   color:var(--red);   border-color:#fecaca; }
+  .verdict.ok  { background:var(--green-bg); color:var(--green); border-color:var(--green-border); }
+  .verdict.bad { background:var(--red-bg);   color:var(--red);   border-color:var(--red-border); }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px;
           padding:1rem 1.1rem; margin-bottom:1rem; }
-  .card h2 { margin:0 0 .15rem; font-size:1.05rem; font-family:var(--mono); }
-  .meta { color:var(--muted); font-size:.85rem; margin-bottom:.6rem; }
+  .card h2 { margin:0 0 .15rem; font-size:1.05rem; font-family:var(--mono); word-break:break-all; }
   table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.85rem; }
-  th, td { text-align:left; padding:.35rem .6rem; border-bottom:1px solid var(--border);
+  th, td { text-align:left; padding:.4rem .6rem; border-bottom:1px solid var(--border);
            vertical-align:top; word-break:break-word; }
-  th { color:var(--muted); font-weight:600; width:15rem; }
+  th { color:var(--muted); font-weight:600; }
+  .headers-table th { width:15rem; }
   tr.server-bad td, tr.server-bad th { background:var(--red-bg); color:var(--red); font-weight:700; }
   .missing { color:var(--green); font-weight:600; font-family:var(--mono); font-size:.85rem;
              margin:.2rem 0 .5rem; }
@@ -43,87 +47,616 @@
   .err { color:var(--red); font-family:var(--mono); font-size:.85rem; }
   footer { color:var(--muted); font-size:.85rem; margin-top:1.5rem; }
   code { background:#eef1f4; padding:.1rem .35rem; border-radius:4px; }
+
+  /* --- scanner controls --- */
+  .scanrow { display:flex; gap:.5rem; margin-bottom:.6rem; }
+  .scanrow input { flex:1 1 auto; font:inherit; font-size:.95rem; padding:.45rem .7rem;
+                   border:1px solid var(--border); border-radius:8px; background:var(--card);
+                   font-family:var(--mono); min-width:0; }
+  .scanrow input:focus { outline:2px solid #93c5fd; border-color:#93c5fd; }
+  #chips { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; background:var(--card);
+          border:1px solid var(--border); border-radius:999px; padding:.15rem .35rem .15rem .7rem;
+          font-family:var(--mono); font-size:.78rem; }
+  .chip button { border:none; background:transparent; padding:0 .35rem; font-size:.8rem;
+                 cursor:pointer; color:var(--muted); }
+  .chip button:hover { color:var(--red); background:transparent; }
+
+  /* --- Observatory-style grade report --- */
+  .grade-card { display:flex; gap:1.25rem; align-items:flex-start; }
+  .letter { flex:0 0 auto; min-width:5.5rem; height:5.5rem; border:2px solid; border-radius:14px;
+            display:flex; align-items:center; justify-content:center;
+            font-size:2.6rem; font-weight:800; font-family:var(--mono); }
+  .letter.g { background:var(--green-bg); color:var(--green); border-color:var(--green-border); }
+  .letter.y { background:var(--amber-bg); color:var(--amber); border-color:var(--amber-border); }
+  .letter.r { background:var(--red-bg);   color:var(--red);   border-color:var(--red-border); }
+  .grade-body { flex:1 1 auto; min-width:0; }
+  .grade-score { font-family:var(--mono); font-size:1.15rem; font-weight:700; }
+  .pill { display:inline-block; padding:.05rem .5rem; border-radius:999px; font-size:.75rem;
+          font-weight:700; font-family:var(--mono); white-space:nowrap; }
+  .pill.pass    { background:var(--green-bg); color:var(--green); }
+  .pill.fail    { background:var(--red-bg);   color:var(--red); }
+  .pill.neutral { background:#f1f3f5;         color:var(--muted); }
+  .obs-table th:nth-child(1) { width:21%; }
+  .obs-table th:nth-child(2) { width:11%; white-space:nowrap; }
+  .obs-table th:nth-child(3) { width:34%; }
+  .obs-table th:nth-child(4) { width:34%; }
+  .obs-table tr.fail td:nth-child(2)    { color:var(--red); font-weight:700; }
+  .obs-table tr.pass td:nth-child(2)    { color:var(--green); font-weight:700; }
+  .obs-table tr.neutral td:nth-child(2) { color:var(--muted); font-weight:700; }
+  .obs-table .rec { font-family:var(--mono); font-size:.78rem; }
+  .obs-table .nginx-fix { color:var(--red); font-family:var(--mono); font-size:.75rem;
+                          margin-top:.3rem; word-break:break-word; }
+  .badge { display:inline-block; padding:.05rem .45rem; border-radius:6px; font-family:var(--mono);
+           font-size:.78rem; font-weight:700; margin-left:.4rem; }
+  .badge.g { background:var(--green-bg); color:var(--green); }
+  .badge.y { background:var(--amber-bg); color:var(--amber); }
+  .badge.r { background:var(--red-bg);   color:var(--red); }
+  .scan-note { font-family:var(--mono); font-size:.78rem; color:var(--muted); margin:.3rem 0 0; }
+
+  /* --- scoring controls --- */
+  .scoring-controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem; }
+  .scoring-controls select { font:inherit; font-size:.9rem; padding:.3rem .5rem;
+                             border:1px solid var(--border); border-radius:8px; background:var(--card); }
+  #scoring th { width:auto; font-weight:600; }
+  #scoring td.cbx { width:2.5rem; text-align:center; }
+  #scoring td.wcol { width:9rem; }
+  #scoring .winput { width:6.5rem; font-family:var(--mono); font-size:.85rem; padding:.2rem .4rem;
+                     border:1px solid var(--border); border-radius:6px; }
+  #scoring tr.off { opacity:.45; }
+  .tag { font-size:.7rem; background:#eef1f4; color:var(--muted); border-radius:4px;
+         padding:0 .3rem; margin-left:.35rem; font-family:var(--mono); }
 </style>
 </head>
 <body>
 <main>
   <h1>NGINX header inspector</h1>
-  <p class="sub">Every response header, live — no devtools needed.</p>
+  <p class="sub">Mozilla HTTP Observatory-style report for local endpoints or any public site —
+     no devtools needed.</p>
 
   <div class="toolbar">
     <button id="refresh">&#8635; Refresh now</button>
-    <label><input type="checkbox" id="auto" checked> auto-refresh every 3s</label>
+    <label><input type="checkbox" id="auto" checked> auto-refresh local every 3s</label>
     <span class="meta" id="updated"></span>
   </div>
 
+  <div class="scanrow">
+    <input id="scanurl" type="text" spellcheck="false"
+           placeholder="Scan a public site — e.g. https://example.com (Enter)">
+    <button id="scanbtn">&#128269; Scan</button>
+  </div>
+  <div id="chips"></div>
+
   <div class="verdict" id="verdict">Loading&hellip;</div>
+  <div id="grade"></div>
+  <div id="scoring"></div>
   <div class="req" id="reqinfo"></div>
 
   <div id="results"></div>
 
   <footer>
-    To inspect another endpoint, add it to the <code>ENDPOINTS</code> array at the bottom of
-    <code>html/index.html</code>. After changing anything under <code>conf/</code>, run
-    <code>./run.sh</code> to rebuild and test.
+    Scoring follows Mozilla's official
+    <a href="https://github.com/mozilla/http-observatory/blob/main/httpobs/docs/scoring.md">HTTP Observatory
+    methodology</a>: start at 100, apply per-test penalties, then map to a letter grade
+    (A+ at 100, B at 70&ndash;79, &hellip;, F below 25). Bonuses are not added, matching the
+    current Observatory UI. Scans run in the <code>scanner</code> container (private/internal
+    targets blocked by an SSRF guard; the lab's own <code>nginx</code> service is allowed).
+    Scoring is dynamic — toggle tests and override penalties below (saved in
+    <code>localStorage</code>). After changing anything under <code>conf/</code>, run
+    <code>./run.sh</code>.
   </footer>
 </main>
 
 <script>
 // ------------------------------------------------------------------
-// Add or remove endpoints here — each one is fetched and its full
-// response-header set is displayed below.
+// Local endpoints (scanned server-side via the scanner container so the
+// grader sees the same data Mozilla would: headers, cookies, body, ...)
 // ------------------------------------------------------------------
 const ENDPOINTS = [
-  { url: '/',         label: 'GET / — this page' },
-  { url: '/headers',  label: 'GET /headers — custom header demo' },
-  { url: '/api/info', label: 'GET /api/info — JSON endpoint' },
+  { url: 'http://nginx/',         label: 'GET / — this page' },
+  { url: 'http://nginx/headers',  label: 'GET /headers — custom header demo' },
+  { url: 'http://nginx/api/info', label: 'GET /api/info — JSON endpoint' },
 ];
 
+// ------------------------------------------------------------------
+// Test result helpers (Mozilla SCORE_TABLE modifiers, negatives only)
+// ------------------------------------------------------------------
+const pass    = (reason, rec)         => ({ status:'pass',    penalty:0,    reason, rec: rec || 'None' });
+const fail    = (p, reason, rec, fix) => ({ status:'fail',    penalty:-p,   reason, rec, fix });
+const neutral = (reason, rec)         => ({ status:'neutral', penalty:0,    reason, rec: rec || 'None' });
+
+function hv(t, name) { return (t.headers[name] || '').trim(); }
+
+// --- Content Security Policy -----------------------------------------
+function evalCSP(t) {
+  const fix = 'add_header Content-Security-Policy "default-src \'self\'" always;';
+  const csp = hv(t, 'content-security-policy');
+  if (!csp) return fail(25, 'Content Security Policy (CSP) header not implemented',
+    'Implement one, see MDN\'s Content Security Policy (CSP) documentation.', fix);
+
+  const dirs = {};
+  for (const part of csp.split(';')) {
+    const bits = part.trim().split(/\s+/);
+    if (bits[0]) dirs[bits[0].toLowerCase()] = bits.slice(1).map(s => s.toLowerCase());
+  }
+  const known = ['default-src','script-src','style-src','img-src','font-src','connect-src',
+    'object-src','media-src','frame-src','frame-ancestors','base-uri','form-action',
+    'manifest-src','worker-src','report-uri','report-to','sandbox',
+    'upgrade-insecure-requests','block-all-mixed-content','require-trusted-types-for','trusted-types'];
+  if (!Object.keys(dirs).some(k => known.includes(k)))
+    return fail(25, 'Content Security Policy (CSP) header cannot be parsed successfully',
+      'Fix the policy syntax so browsers can parse it.', fix);
+
+  const script   = dirs['script-src']   || dirs['default-src'] || [];
+  const object   = dirs['object-src']   || dirs['default-src'] || [];
+  const style    = dirs['style-src']    || dirs['default-src'] || [];
+  const passive  = dirs['img-src']      || dirs['media-src']   || dirs['font-src'] || dirs['default-src'] || [];
+  const hasHttp  = a => a.some(s => s === 'http:' || s.startsWith('http:'));
+
+  if (hasHttp(script) || hasHttp(object))
+    return fail(20, 'Content Security Policy (CSP) implemented, but secure site allows resources to be loaded from HTTP',
+      'Remove http: sources from script-src / object-src.', fix);
+  if (script.includes("'unsafe-eval'"))
+    return fail(10, 'Content Security Policy (CSP) implemented, but allows \'unsafe-eval\'',
+      'Remove \'unsafe-eval\' from script-src.', fix);
+  if (script.includes("'unsafe-inline'") || script.includes('data:') ||
+      script.includes('*') || script.includes('https:') ||
+      script.length === 0 || object.length === 0)
+    return fail(20, 'Content Security Policy (CSP) implemented unsafely',
+      'Restrict script-src and object-src; remove \'unsafe-inline\' and data:.', fix);
+  if (hasHttp(passive))
+    return fail(10, 'Content Security Policy (CSP) implemented, but secure site allows images or media to be loaded over HTTP',
+      'Use https: sources for images and media.', fix);
+  if (style.includes("'unsafe-inline'") || style.includes('data:') || style.includes('https:'))
+    return pass('Content Security Policy (CSP) implemented with unsafe directives inside style-src', 'None');
+  return pass('Content Security Policy (CSP) implemented without \'unsafe-inline\' or \'unsafe-eval\'', 'None');
+}
+
+// --- Cookies ----------------------------------------------------------
+function evalCookies(t) {
+  const cs = t.cookies || [];
+  if (!cs.length) return neutral('No cookies detected', 'None');
+  const m = hv(t, 'strict-transport-security').match(/max-age\s*=\s*(\d+)/i);
+  const hsts = t.isHttps && m && parseInt(m[1], 10) >= 15768000;
+
+  if (cs.some(c => c.session && !c.secure))
+    return hsts
+      ? fail(10, 'Session cookie set without the Secure flag, but transmission over HTTP prevented by HSTS',
+          'Add the Secure flag to session cookies.', null)
+      : fail(40, 'Session cookie set without using the Secure flag or set over HTTP',
+          'Add the Secure flag to session cookies.', null);
+  if (cs.some(c => c.session && !c.httponly))
+    return fail(30, 'Session cookie set without using the HttpOnly flag',
+      'Add the HttpOnly flag to session cookies.', null);
+  if (cs.some(c => !c.secure))
+    return hsts
+      ? fail(5, 'Cookies set without using the Secure flag, but transmission over HTTP prevented by HSTS',
+          'Add the Secure flag to cookies.', null)
+      : fail(20, 'Cookies set without using the Secure flag or set over HTTP',
+          'Add the Secure flag to cookies.', null);
+  if (cs.some(c => c.samesite && !['strict','lax'].includes((c.samesite || '').toLowerCase())))
+    return fail(20, 'Cookies use SameSite flag, but set to something other than Strict or Lax',
+      'Set SameSite to Strict or Lax.', null);
+  return pass('All cookies use the Secure flag and all session cookies use the HttpOnly flag', 'None');
+}
+
+// --- CORS -------------------------------------------------------------
+function evalCORS(t) {
+  const acao = hv(t, 'access-control-allow-origin');
+  if (acao === '*')
+    return fail(50, 'Content is visible via cross-origin resource sharing (CORS) file or headers',
+      'Remove or restrict the Access-Control-Allow-Origin header.', null);
+  if (acao)
+    return pass('Content is visible via cross-origin resource sharing (CORS) files or headers, but is restricted to specific domains',
+      'None');
+  return pass('Content is not visible via cross-origin resource sharing (CORS) files or headers', 'None');
+}
+
+// --- Redirection ------------------------------------------------------
+function evalRedirection(t) {
+  const nginxFix = 'return 301 https://$host$request_uri;';
+  let u, f;
+  try { u = new URL(t.url); f = new URL(t.finalUrl || t.url); }
+  catch (e) { return pass('Cannot determine redirection', 'None'); }
+
+  const toHttpsSameHost = pass('Initial redirection is to HTTPS on same host, final destination is HTTPS', 'None');
+  const offHost  = fail(5, 'Initial redirection from HTTP to HTTPS is to a different host, preventing HSTS',
+    'Redirect to the same host over HTTPS.', null);
+  const initHttp = fail(10, 'Redirects to HTTPS eventually, but initial redirection is to another HTTP URL',
+    'Redirect directly to HTTPS on the same host.', null);
+  const missing  = fail(20, 'Does not redirect to an HTTPS site',
+    'Redirect HTTP to HTTPS.', nginxFix);
+  const notHttps = fail(20, 'Redirects, but final destination is not an HTTPS URL',
+    'Redirect to an HTTPS URL.', nginxFix);
+
+  if (u.protocol === 'http:') {
+    if (f.protocol === 'https:') {
+      if (t.redirects.length && t.redirects[0].to.startsWith('http:')) return initHttp;
+      return f.hostname === u.hostname ? toHttpsSameHost : offHost;
+    }
+    if (!t.redirects.length) return missing;
+    return notHttps;
+  }
+
+  // HTTPS target: judge the http:// probe (Mozilla fetches http:// first)
+  const p = t.httpProbe;
+  if (!p || !p.ok) return pass('Not able to connect via HTTP, so no redirection necessary', 'None');
+  let pf;
+  try { pf = new URL(p.final); } catch (e) {
+    return pass('Not able to connect via HTTP, so no redirection necessary', 'None');
+  }
+  if (pf.protocol === 'https:') {
+    if (p.chain && p.chain.length && p.chain[0].to.startsWith('http:')) return initHttp;
+    return pf.hostname === u.hostname ? toHttpsSameHost : offHost;
+  }
+  if (!p.chain || !p.chain.length) return missing;
+  return notHttps;
+}
+
+// --- Referrer Policy --------------------------------------------------
+function evalReferrer(t) {
+  const fix = 'add_header Referrer-Policy "strict-origin-when-cross-origin" always;';
+  const v = hv(t, 'referrer-policy').toLowerCase();
+  if (!v) return pass('Referrer-Policy header not implemented', 'None');
+  if (['no-referrer','same-origin','strict-origin','strict-origin-when-cross-origin'].includes(v))
+    return pass('Referrer-Policy header set to no-referrer, same-origin, strict-origin or strict-origin-when-cross-origin.', 'None');
+  if (v === 'no-referrer-when-downgrade')
+    return pass('Referrer-Policy header set to no-referrer-when-downgrade', 'None');
+  if (['origin','origin-when-cross-origin','unsafe-url'].includes(v))
+    return fail(5, 'Referrer-Policy header set unsafely to origin, origin-when-cross-origin, or unsafe-url',
+      'Set it to strict-origin-when-cross-origin.', fix);
+  return fail(5, 'Referrer-Policy header cannot be recognized',
+    'Use a valid Referrer-Policy value.', fix);
+}
+
+// --- HSTS -------------------------------------------------------------
+function evalHSTS(t) {
+  const fix = 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;';
+  const v = hv(t, 'strict-transport-security');
+  if (!t.isHttps)
+    return fail(20, 'HTTP Strict Transport Security (HSTS) header cannot be set for sites not available over HTTPS',
+      'Serve the site over HTTPS first.', fix);
+  if (!v)
+    return fail(20, 'HTTP Strict Transport Security (HSTS) header not implemented',
+      'Add HSTS with a max-age of at least 15768000 (6 months).', fix);
+  const m = v.match(/max-age\s*=\s*(\d+)/i);
+  if (!m)
+    return fail(20, 'HTTP Strict Transport Security (HSTS) header cannot be recognized',
+      'Use the format: max-age=31536000; includeSubDomains.', fix);
+  if (parseInt(m[1], 10) < 15768000)
+    return fail(10, 'HTTP Strict Transport Security (HSTS) header set to less than six months (15768000)',
+      'Increase max-age to at least 15768000.', fix);
+  const rec = (/preload/i.test(v) && /includesubdomains/i.test(v))
+    ? 'None'
+    : 'Consider preloading: this requires adding the preload and includeSubDomains directives and setting max-age to at least 31536000 (1 year), and submitting your site to https://hstspreload.org/.';
+  return pass('HTTP Strict Transport Security (HSTS) header set to a minimum of six months (15768000)', rec);
+}
+
+// --- Subresource Integrity -------------------------------------------
+function evalSRI(t) {
+  const fix = 'Add integrity="sha384-…" attributes to external <script> tags.';
+  if (t.status && t.status !== 200)
+    return pass('Site did not return a status code of 200', 'None');
+  const s = t.sri;
+  if (!s || !s.is_html)
+    return pass('Subresource Integrity (SRI) is only needed for html resources', 'None');
+  if (!s.scripts)
+    return pass('Subresource Integrity (SRI) is not needed since site contains no script tags', 'None');
+  if (s.external_insecure > 0)
+    return s.with_sri > 0
+      ? fail(20, 'Subresource Integrity (SRI) implemented, but external scripts are loaded over HTTP or use protocol-relative URLs via src="//..."',
+          'Load all external scripts over HTTPS.', fix)
+      : fail(50, 'Subresource Integrity (SRI) is not implemented, and external scripts are not loaded over HTTPS',
+          'Load all external scripts over HTTPS and add SRI.', fix);
+  if (s.external > 0) {
+    if (s.external_no_sri === 0)
+      return pass('Subresource Integrity (SRI) is implemented and all scripts are loaded securely', 'None');
+    return fail(5, 'Subresource Integrity (SRI) not implemented, but all external scripts are loaded over HTTPS',
+      'Add SRI to external scripts.', fix);
+  }
+  return pass('Subresource Integrity (SRI) not implemented, but all scripts are loaded from a similar origin', 'None');
+}
+
+// --- X-Content-Type-Options ------------------------------------------
+function evalXCTO(t) {
+  const fix = 'add_header X-Content-Type-Options "nosniff" always;';
+  const v = hv(t, 'x-content-type-options').toLowerCase();
+  if (v === 'nosniff') return pass('X-Content-Type-Options header set to nosniff', 'None');
+  if (!v) return fail(5, 'X-Content-Type-Options header not implemented',
+    'Set the X-Content-Type-Options header to nosniff.', fix);
+  return fail(5, 'X-Content-Type-Options header cannot be recognized',
+    'Set the X-Content-Type-Options header to nosniff.', fix);
+}
+
+// --- X-Frame-Options --------------------------------------------------
+function evalXFO(t) {
+  const fix = 'add_header X-Frame-Options "SAMEORIGIN" always;';
+  if (/frame-ancestors/i.test(hv(t, 'content-security-policy')))
+    return pass('X-Frame-Options (XFO) implemented via the CSP frame-ancestors directive', 'None');
+  const v = hv(t, 'x-frame-options').toUpperCase();
+  if (!v) return fail(20, 'X-Frame-Options (XFO) header not implemented',
+    'Set X-Frame-Options to SAMEORIGIN or DENY.', fix);
+  if (v === 'SAMEORIGIN' || v === 'DENY')
+    return pass('X-Frame-Options (XFO) header set to SAMEORIGIN or DENY', 'None');
+  if (v.startsWith('ALLOW-FROM'))
+    return pass('X-Frame-Options (XFO) header uses ALLOW-FROM uri directive', 'None');
+  return fail(20, 'X-Frame-Options (XFO) header cannot be recognized',
+    'Use SAMEORIGIN or DENY.', fix);
+}
+
+// --- COEP / COOP / CORP ----------------------------------------------
+function evalCOEP(t) {
+  const fix = 'add_header Cross-Origin-Embedder-Policy "require-corp" always;';
+  const v = hv(t, 'cross-origin-embedder-policy').toLowerCase();
+  if (!v) return pass('Cross-Origin-Embedder-Policy header not implemented',
+    'Set to require-corp or credentialless.', fix);
+  if (['require-corp','credentialless','unsafe-none'].includes(v))
+    return pass('Cross-Origin-Embedder-Policy header set to ' + v, 'None');
+  return fail(10, 'Cross-Origin-Embedder-Policy header cannot be recognized',
+    'Set to require-corp or credentialless.', fix);
+}
+function evalCOOP(t) {
+  const fix = 'add_header Cross-Origin-Opener-Policy "same-origin" always;';
+  const v = hv(t, 'cross-origin-opener-policy').toLowerCase();
+  if (!v) return pass('Cross-Origin-Opener-Policy header not implemented',
+    'Set to same-origin, same-origin-allow-popups, or noopener-allow-popups.', fix);
+  if (['same-origin','same-origin-allow-popups','noopener-allow-popups'].includes(v))
+    return pass('Cross-Origin-Opener-Policy header set to ' + v, 'None');
+  return fail(10, 'Cross-Origin-Opener-Policy header cannot be recognized',
+    'Set to same-origin, same-origin-allow-popups, or noopener-allow-popups.', fix);
+}
+function evalCORP(t) {
+  const fix = 'add_header Cross-Origin-Resource-Policy "same-origin" always;';
+  const v = hv(t, 'cross-origin-resource-policy').toLowerCase();
+  if (!v) return neutral('Cross-Origin Resource Policy (CORP) is not implemented (defaults to cross-origin)', 'None');
+  if (['same-origin','same-site','cross-origin'].includes(v))
+    return pass('Cross-Origin Resource Policy header set to ' + v, 'None');
+  return fail(10, 'Cross-Origin Resource Policy header cannot be recognized',
+    'Set to same-origin.', fix);
+}
+
+// --- Hardening extras (not part of Mozilla's report) -------------------
+function evalServer(t) {
+  const v = hv(t, 'server');
+  if (v) return fail(10, 'Server header present: "' + v + '"',
+    'Remove it to reduce passive fingerprinting.', 'more_clear_headers Server;');
+  return pass('Server header not sent', 'None');
+}
+function evalXPoweredBy(t) {
+  const v = hv(t, 'x-powered-by');
+  if (v) return fail(5, 'X-Powered-By header present: "' + v + '"',
+    'Remove it to reduce fingerprinting.', 'more_clear_headers X-Powered-By;');
+  return pass('X-Powered-By header not sent', 'None');
+}
+function evalPermissions(t) {
+  const fix = 'add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;';
+  if (!hv(t, 'permissions-policy'))
+    return fail(10, 'Permissions-Policy header not implemented',
+      'Define a minimal Permissions-Policy, e.g. camera=(), microphone=().', fix);
+  return pass('Permissions-Policy header set', 'None');
+}
+function evalXSS(t) {
+  const v = hv(t, 'x-xss-protection');
+  if (v) return fail(5, 'Deprecated X-XSS-Protection header is set: "' + v + '"',
+    'Remove it — modern browsers ignore it and it can introduce vulnerabilities.',
+    'more_clear_headers X-XSS-Protection;');
+  return pass('Deprecated X-XSS-Protection header not implemented', 'None');
+}
+
+// ------------------------------------------------------------------
+// Test registry (order matches Mozilla's report)
+// ------------------------------------------------------------------
+const TESTS = [
+  { id:'csp',         name:'Content Security Policy (CSP)',        worst:25, eval:evalCSP },
+  { id:'cookies',     name:'Cookies',                              worst:40, eval:evalCookies },
+  { id:'cors',        name:'Cross Origin Resource Sharing (CORS)', worst:50, eval:evalCORS },
+  { id:'redirection', name:'Redirection',                          worst:20, eval:evalRedirection },
+  { id:'referrer',    name:'Referrer Policy',                       worst:5,  eval:evalReferrer },
+  { id:'hsts',        name:'Strict Transport Security (HSTS)',     worst:20, eval:evalHSTS },
+  { id:'sri',         name:'Subresource Integrity (SRI)',          worst:50, eval:evalSRI },
+  { id:'xcto',        name:'X-Content-Type-Options',               worst:5,  eval:evalXCTO },
+  { id:'xfo',         name:'X-Frame-Options',                      worst:20, eval:evalXFO },
+  { id:'coep',        name:'Cross Origin Embedder Policy',         worst:10, eval:evalCOEP },
+  { id:'coop',        name:'Cross Origin Opener Policy',           worst:10, eval:evalCOOP },
+  { id:'corp',        name:'Cross Origin Resource Policy',         worst:10, eval:evalCORP },
+  { id:'server',      name:'Server header hidden',                 worst:10, extra:true, eval:evalServer },
+  { id:'xpb',         name:'X-Powered-By removed',                 worst:5,  extra:true, eval:evalXPoweredBy },
+  { id:'permissions', name:'Permissions-Policy set',               worst:10, extra:true, eval:evalPermissions },
+  { id:'xss',         name:'X-XSS-Protection NOT set (deprecated)', worst:5, extra:true, eval:evalXSS },
+];
+const testById = id => TESTS.find(t => t.id === id);
+
+// Mozilla grade chart (httpobs/scanner/grader/grade.py)
+const GRADE_CHART = { 100:'A+', 95:'A', 90:'A', 85:'A-', 80:'B+', 75:'B', 70:'B',
+  65:'B-', 60:'C+', 55:'C', 50:'C', 45:'C-', 40:'D+', 35:'D', 30:'D', 25:'D-',
+  20:'F', 15:'F', 10:'F', 5:'F', 0:'F' };
+function gradeFor(score) {
+  const s = Math.max(0, Math.min(score, 100));
+  return GRADE_CHART[s - (s % 5)];
+}
+function letterClass(l) {
+  return l.startsWith('A') ? 'g' : (l.startsWith('B') || l.startsWith('C')) ? 'y' : 'r';
+}
 function esc(s) {
   return String(s).replace(/[&<>"]/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 }
 
-async function fetchHeaders(ep) {
-  const t0 = performance.now();
-  const sep = ep.url.includes('?') ? '&' : '?';
+// ------------------------------------------------------------------
+// Dynamic scoring state (presets, per-test enable, penalty overrides)
+// ------------------------------------------------------------------
+const LS_KEY = 'nginx-lab-state-v2';
+const PRESETS = {
+  mozilla:  { label:'Mozilla Observatory — exact',
+              enabled: Object.fromEntries(TESTS.map(t => [t.id, !t.extra])) },
+  hardened: { label:'Mozilla + hardening extras',
+              enabled: Object.fromEntries(TESTS.map(t => [t.id, true])) },
+};
+let state = { preset:'mozilla', enabled:{ ...PRESETS.mozilla.enabled }, override:{} };
+
+try {
+  const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+  if (saved && typeof saved === 'object') {
+    state.preset   = saved.preset   || state.preset;
+    state.enabled  = saved.enabled  || state.enabled;
+    state.override = saved.override || state.override;
+  } else {
+    // migrate scanned sites from the old state key
+    const old = JSON.parse(localStorage.getItem('nginx-lab-state') || 'null');
+    if (old && Array.isArray(old.scans)) state.scans = old.scans;
+  }
+} catch (e) {}
+if (!Array.isArray(state.scans)) state.scans = [];
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+
+function isEnabled(id) {
+  const t = testById(id);
+  return state.enabled[id] !== undefined ? !!state.enabled[id] : !t.extra;
+}
+
+// Score ONE target: 100 + penalties (clamped at 0), Mozilla-style
+function scoreTarget(t) {
+  let score = 100, passed = 0;
+  const rows = [];
+  for (const test of TESTS) {
+    if (!isEnabled(test.id)) continue;
+    let r;
+    try { r = test.eval(t); }
+    catch (e) { r = fail(10, 'Test error: ' + e.message, '—', null); }
+    let penalty = r.penalty;
+    const o = state.override[test.id];
+    if (r.status === 'fail' && o !== undefined && o !== null && o !== '')
+      penalty = -Math.max(0, Number(o) || 0);
+    if (penalty < 0) score += penalty;
+    if (r.status !== 'fail') passed++;
+    rows.push({ id:test.id, name:test.name, status:r.status, penalty,
+                reason:r.reason, rec:r.rec, fix:r.fix });
+  }
+  score = Math.max(0, score);
+  return { score, passed, total: rows.length, rows, letter: gradeFor(score) };
+}
+
+// ------------------------------------------------------------------
+// Scanning (everything goes through the scanner sidecar)
+// ------------------------------------------------------------------
+async function scanTarget(url, label) {
+  const ep = { url, label, target:url };
   try {
-    const res = await fetch(ep.url + sep + '_=' + Date.now(), { cache: 'no-store' });
-    const ms = Math.round(performance.now() - t0);
-    const rows = [];
-    res.headers.forEach((v, k) => rows.push([k, v]));
-    rows.sort((a, b) => a[0].localeCompare(b[0]));
-    return { ep, ok: true, status: res.status, statusText: res.statusText, ms, rows };
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 30000);
+    const res = await fetch('/scan?url=' + encodeURIComponent(url),
+                            { cache:'no-store', signal:ctrl.signal });
+    clearTimeout(to);
+    const data = await res.json();
+    if (!data.ok) return { ep, ok:false, error:data.error || 'scan failed' };
+    const rows = Object.entries(data.headers || {}).sort((a, b) => a[0].localeCompare(b[0]));
+    const headers = {};
+    rows.forEach(([k, v]) => { headers[k] = v; });
+    return {
+      ep, ok:true, status:data.status, statusText:data.reason || '', ms:data.ms, rows,
+      finalUrl:data.final_url, redirects:data.redirects || [],
+      target: {
+        url: data.url, finalUrl: data.final_url, redirects: data.redirects || [],
+        headers, cookies: data.cookies || [], sri: data.sri || null,
+        httpProbe: data.http_probe || null, status: data.status,
+        isHttps: /^https:/i.test(data.final_url || data.url),
+      },
+    };
   } catch (e) {
-    return { ep, ok: false, error: e.message };
+    return { ep, ok:false,
+             error: e.name === 'AbortError' ? 'scan timed out after 30s' : e.message };
   }
 }
 
-function render(results) {
-  const host = document.getElementById('results');
-  host.innerHTML = '';
+// ------------------------------------------------------------------
+// Rendering
+// ------------------------------------------------------------------
+let lastResults = [];
+let firstLoad = true;
+const scanCache = {};
 
-  const okResults = results.filter(r => r.ok);
+function renderVerdict(results) {
+  const local = results.filter(r => r.ok && !r.ep.label.startsWith('SCAN'));
   const v = document.getElementById('verdict');
-
-  if (okResults.length === 0) {
+  if (!local.length) {
     v.className = 'verdict bad';
     v.textContent = '❌  Cannot reach nginx — is the container running? (./run.sh)';
-  } else {
-    // Is a "server" header present in ANY response?
-    let serverValue = null;
-    for (const r of okResults) {
-      const hit = r.rows.find(([k]) => k === 'server');
-      if (hit) { serverValue = hit[1]; break; }
-    }
-    if (serverValue === null) {
-      v.className = 'verdict ok';
-      v.textContent = '✅  Server header: NOT sent — more_clear_headers Server is working';
-    } else {
-      v.className = 'verdict bad';
-      v.textContent = '❌  Server header present: "' + serverValue + '"';
-    }
+    return;
   }
+  let sv = null;
+  for (const r of local) {
+    const hit = r.rows.find(([k]) => k === 'server');
+    if (hit) { sv = hit[1]; break; }
+  }
+  if (sv === null) {
+    v.className = 'verdict ok';
+    v.textContent = '✅  Server header: NOT sent on local endpoints — more_clear_headers is working';
+  } else {
+    v.className = 'verdict bad';
+    v.textContent = '❌  Server header present on local endpoints: "' + sv + '"';
+  }
+}
+
+function renderGrade(results) {
+  const host = document.getElementById('grade');
+  const ok = results.filter(r => r.ok);
+  if (!ok.length) { host.innerHTML = ''; return; }
+
+  const scored = ok.map(r => ({ r, s: scoreTarget(r.target) }));
+
+  // Aggregate: worst outcome per test across all endpoints (matches Mozilla
+  // for a single endpoint, conservative for many)
+  let score = 100, passed = 0;
+  const tableRows = [];
+  for (const test of TESTS) {
+    if (!isEnabled(test.id)) continue;
+    const rows = scored.map(x => x.s.rows.find(r => r.id === test.id)).filter(Boolean);
+    if (!rows.length) continue;
+    const worst = rows.reduce((a, b) => (b.penalty < a.penalty ? b : a));
+    if (worst.penalty < 0) score += worst.penalty;
+    if (worst.status !== 'fail') passed++;
+    tableRows.push(worst);
+  }
+  score = Math.max(0, score);
+  const letter = gradeFor(score);
+  const total = tableRows.length;
+  const nScanned = results.filter(r => r.ok && r.ep.label.startsWith('SCAN')).length;
+  const weakest = scored.reduce((a, b) => (a.s.score <= b.s.score ? a : b)).r.ep.label;
+
+  host.innerHTML =
+    '<section class="card grade-card">' +
+      '<div class="letter ' + letterClass(letter) + '">' + letter + '</div>' +
+      '<div class="grade-body">' +
+        '<div class="grade-score">Score: ' + score + ' / 100 &nbsp;·&nbsp; Tests Passed: ' +
+          passed + ' / ' + total + '</div>' +
+        '<div class="meta">Mozilla HTTP Observatory methodology (100 − penalties) · ' +
+          'worst outcome per test · weakest endpoint: ' + esc(weakest) +
+          (nScanned ? ' · ' + nScanned + ' scanned site(s) included' : '') +
+          ' · preset: ' + esc(PRESETS[state.preset] ? PRESETS[state.preset].label : 'Custom') + '</div>' +
+        '<table class="obs-table"><thead><tr>' +
+          '<th>Test</th><th>Score</th><th>Reason</th><th>Recommendation</th>' +
+        '</tr></thead><tbody>' +
+          tableRows.map(r => {
+            const scoreCell = r.status === 'fail'
+              ? '−' + (-r.penalty) + ' Failed'
+              : r.status === 'neutral' ? '–' : '0 Passed';
+            const fixCell = (r.status === 'fail' && r.fix)
+              ? '<div class="nginx-fix">nginx: ' + esc(r.fix) + '</div>' : '';
+            return '<tr class="' + r.status + '">' +
+              '<td>' + esc(r.name) + '</td>' +
+              '<td>' + esc(scoreCell) + '</td>' +
+              '<td>' + esc(r.reason) + '</td>' +
+              '<td class="rec">' + esc(r.rec || 'None') + fixCell + '</td>' +
+            '</tr>';
+          }).join('') +
+        '</tbody></table>' +
+      '</div>' +
+    '</section>';
+}
+
+function renderCards(results) {
+  const host = document.getElementById('results');
+  host.innerHTML = '';
 
   for (const r of results) {
     const card = document.createElement('section');
@@ -131,20 +664,36 @@ function render(results) {
 
     if (!r.ok) {
       card.innerHTML = '<h2>' + esc(r.ep.label) + '</h2>' +
-                       '<p class="err">fetch failed: ' + esc(r.error) + '</p>';
+                       '<p class="err">failed: ' + esc(r.error) + '</p>';
       host.appendChild(card);
       continue;
     }
 
-    const hasServer = r.rows.some(([k]) => k === 'server');
+    const g = scoreTarget(r.target);
+    const hasServer = 'server' in r.target.headers;
     const raw = r.rows.map(([k, val]) => k + ': ' + val).join('\n') || '(no headers)';
 
+    let scanNote = '';
+    if (r.ep.label.startsWith('SCAN')) {
+      const bits = [];
+      if (r.finalUrl && r.finalUrl !== r.ep.target)
+        bits.push('followed to ' + r.finalUrl);
+      if (r.redirects.length)
+        bits.push(r.redirects.length + ' redirect(s): ' +
+                  r.redirects.map(x => x.status + '→' + x.to).join(', '));
+      if (bits.length) scanNote = '<p class="scan-note">' + esc(bits.join(' · ')) + '</p>';
+    }
+
     card.innerHTML =
-      '<h2>' + esc(r.ep.label) + '</h2>' +
+      '<h2>' + esc(r.ep.label) +
+        '<span class="badge ' + letterClass(g.letter) + '">' +
+        g.letter + ' · ' + g.score + '</span></h2>' +
       '<div class="meta">' + r.status + ' ' + esc(r.statusText) +
-        ' · ' + r.ms + ' ms · ' + r.rows.length + ' headers</div>' +
+        ' · ' + r.ms + ' ms · ' + r.rows.length + ' headers · ' +
+        g.passed + '/' + g.total + ' tests</div>' +
+      scanNote +
       (hasServer ? '' : '<div class="missing">server: (not sent)</div>') +
-      '<table><tbody>' +
+      '<table class="headers-table"><tbody>' +
         r.rows.map(([k, val]) =>
           '<tr' + (k === 'server' ? ' class="server-bad"' : '') + '>' +
           '<th>' + esc(k) + '</th><td>' + esc(val) + '</td></tr>').join('') +
@@ -153,28 +702,157 @@ function render(results) {
 
     host.appendChild(card);
   }
+}
 
+function renderChips() {
+  document.getElementById('chips').innerHTML = state.scans.map(u =>
+    '<span class="chip">' + esc(u) +
+    '<button data-url="' + esc(u) + '" title="remove">&#10005;</button></span>').join('');
+}
+
+function render(results) {
+  lastResults = results;
+  renderVerdict(results);
+  renderGrade(results);
+  renderCards(results);
+  renderChips();
   document.getElementById('updated').textContent =
     'updated ' + new Date().toLocaleTimeString();
 }
 
-async function refresh() {
-  const results = await Promise.all(ENDPOINTS.map(fetchHeaders));
-  render(results);
-  document.getElementById('reqinfo').textContent =
-    'Request: ' + location.href + '\nUser-Agent: ' + navigator.userAgent;
+// ------------------------------------------------------------------
+// Scoring UI (dynamic: presets, per-test toggle, penalty override)
+// ------------------------------------------------------------------
+function renderScoring() {
+  document.getElementById('scoring').innerHTML =
+    '<section class="card"><h2>&#9881; Scoring</h2>' +
+      '<div class="scoring-controls">' +
+        '<label>Preset <select id="preset">' +
+          Object.entries(PRESETS).map(([k, p]) =>
+            '<option value="' + k + '"' + (state.preset === k ? ' selected' : '') + '>' +
+            esc(p.label) + '</option>').join('') +
+          '<option value="custom"' + (state.preset === 'custom' ? ' selected' : '') +
+          '>Custom</option>' +
+        '</select></label>' +
+        '<button id="resetScoring">Reset to Mozilla</button>' +
+        '<span class="meta" style="margin:0">score = 100 − penalties · leave the box ' +
+          'empty for Mozilla\'s automatic penalty</span>' +
+      '</div>' +
+      '<table><tbody>' +
+        TESTS.map(t => {
+          const on = isEnabled(t.id);
+          const o = state.override[t.id];
+          const hasO = o !== undefined && o !== null && o !== '';
+          return '<tr class="' + (on ? '' : 'off') + '">' +
+            '<td class="cbx"><input type="checkbox" data-id="' + t.id + '"' +
+              (on ? ' checked' : '') + '></td>' +
+            '<th>' + esc(t.name) +
+              (t.extra ? '<span class="tag">extra</span>' : '') + '</th>' +
+            '<td class="wcol"><input type="number" class="winput" data-id="' + t.id +
+              '" min="0" max="1000" step="1"' +
+              (hasO ? ' value="' + Number(o) + '"' : '') +
+              ' placeholder="auto (−' + t.worst + ')"' +
+              (on ? '' : ' disabled') + '></td>' +
+          '</tr>';
+        }).join('') +
+      '</tbody></table>' +
+    '</section>';
 }
 
-document.getElementById('refresh').addEventListener('click', refresh);
+// ------------------------------------------------------------------
+// Refresh cycle: local endpoints always; external scans on demand
+// ------------------------------------------------------------------
+async function refresh(manual) {
+  const local = await Promise.all(ENDPOINTS.map(e => scanTarget(e.url, e.label)));
+  let ext;
+  if (manual || firstLoad) {
+    ext = await Promise.all(state.scans.map(u => scanTarget(u, 'SCAN ' + u)));
+    ext.forEach(r => { scanCache[r.ep.target] = r; });
+    firstLoad = false;
+  } else {
+    ext = state.scans.map(u => scanCache[u] ||
+      { ep:{ url:u, label:'SCAN ' + u, target:u }, ok:false,
+        error:'not scanned yet — hit Refresh' });
+  }
+  render([...local, ...ext]);
+}
+
+// ------------------------------------------------------------------
+// Events
+// ------------------------------------------------------------------
+function addScan() {
+  const input = document.getElementById('scanurl');
+  let url = input.value.trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (!/^https?:\/\/[^\s/]+/i.test(url)) return;
+  if (state.scans.includes(url)) { input.value = ''; return; }
+  state.scans.push(url);
+  save();
+  input.value = '';
+  refresh(true);
+}
+
+document.getElementById('refresh').addEventListener('click', () => refresh(true));
+document.getElementById('scanbtn').addEventListener('click', addScan);
+document.getElementById('scanurl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addScan();
+});
+document.getElementById('chips').addEventListener('click', e => {
+  const url = e.target.dataset && e.target.dataset.url;
+  if (!url) return;
+  state.scans = state.scans.filter(u => u !== url);
+  delete scanCache[url];
+  save();
+  refresh(true);
+});
+
+const scoringEl = document.getElementById('scoring');
+scoringEl.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'preset') {
+    if (t.value === 'custom') state.preset = 'custom';
+    else {
+      state.preset = t.value;
+      state.enabled = { ...PRESETS[t.value].enabled };
+      state.override = {};
+    }
+  } else if (t.dataset && t.dataset.id) {
+    const id = t.dataset.id;
+    if (t.type === 'checkbox') state.enabled[id] = t.checked;
+    else if (t.type === 'number') {
+      if (t.value === '') delete state.override[id];
+      else state.override[id] = Math.max(0, parseInt(t.value, 10) || 0);
+    }
+    state.preset = 'custom';
+  } else {
+    return;
+  }
+  save();
+  renderScoring();
+  if (lastResults.length) render(lastResults);
+});
+scoringEl.addEventListener('click', e => {
+  if (e.target.id !== 'resetScoring') return;
+  state.preset = 'mozilla';
+  state.enabled = { ...PRESETS.mozilla.enabled };
+  state.override = {};
+  save();
+  renderScoring();
+  if (lastResults.length) render(lastResults);
+});
 
 let timer = null;
 function syncAuto() {
   clearInterval(timer);
-  if (document.getElementById('auto').checked) timer = setInterval(refresh, 3000);
+  if (document.getElementById('auto').checked)
+    timer = setInterval(() => refresh(false), 3000);
 }
 document.getElementById('auto').addEventListener('change', syncAuto);
 
-refresh();
+renderScoring();
+renderChips();
+refresh(true);
 syncAuto();
 </script>
 </body>
